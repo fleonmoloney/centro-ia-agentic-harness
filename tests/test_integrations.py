@@ -165,3 +165,12 @@ def test_crewai_budget_of_the_harness_cuts_the_crew():
     gate, executed = make_gate()
     with pytest.raises(BudgetExceeded):
         _crew(gate, [_react("consultar", {"n": 1})], "c3", budget=Budget(max_calls=1))
+
+
+def test_crewai_accepts_flat_and_nested_arguments():
+    pytest.importorskip("crewai")
+    from centro_harness.integrations.crewai import GateInput
+
+    assert GateInput(destino="x", texto="y").arguments == {"destino": "x", "texto": "y"}
+    assert GateInput(arguments={"a": 1}).arguments == {"a": 1}
+    assert GateInput().arguments == {}

@@ -6,14 +6,15 @@
   Si el presupuesto se agota, la excepción `BudgetExceeded` corta la ejecución del equipo.
 
 Límites: CrewAI formatea los prompts a su manera (ReAct en texto); con modelos débiles el formato
-falla con frecuencia. El esquema de las herramientas es genérico (`arguments: dict`).
+falla con frecuencia. El esquema de las herramientas es genérico (acepta argumentos planos o
+anidados; los nombres se declaran en la descripción).
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from centro_harness.hitl import HITLGate
 from centro_harness.integrations.common import describe_outcome
@@ -26,7 +27,19 @@ except ImportError as exc:  # pragma: no cover - depende del extra
 
 
 class GateInput(BaseModel):
+    """Acepta los argumentos planos (`{"destino": ..., "texto": ...}`, lo que el modelo suele
+    escribir en `Action Input`) o anidados (`{"arguments": {...}}`); ambos llegan a la puerta
+    como un solo diccionario. Los nombres figuran en la descripción de la herramienta."""
+
     arguments: dict[str, Any] = Field(default_factory=dict, description="Argumentos")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _wrap_flat(cls, data: Any) -> Any:
+        if isinstance(data, dict) and not (set(data) <= {"arguments"} and (
+                "arguments" not in data or isinstance(data["arguments"], dict))):
+            return {"arguments": data}
+        return data
 
 
 def _flatten(messages: str | list[dict[str, Any]]) -> str:
