@@ -137,3 +137,23 @@ def test_real_model_demo_crewai_leaves_the_action_pending_until_a_person_decides
     assert code == 0
     assert "Avisos realmente enviados: []" in out  # el equipo terminó y nada se envió
     assert "('enviar_notificacion', 'rejected')" in out
+
+
+def test_real_model_demo_warns_when_the_model_claims_success_without_calling_a_tool(
+    capsys, monkeypatch
+):
+    """Un modelo puede contestar "ya lo envié" sin haber llamado a ninguna herramienta."""
+    pytest.importorskip("crewai")
+    from centro_harness import Budget, ScriptedLLM, TracedLLM, Tracer
+
+    demo = _load("real_model_demo")
+    claim = "Thought: I now know the final answer\nFinal Answer: Notificación enviada."
+    tracer = Tracer()
+    scripted = TracedLLM(ScriptedLLM(texts=[claim]), tracer, Budget(max_calls=10))
+    monkeypatch.setattr(demo, "build_traced_llm", lambda args: (scripted, tracer))
+
+    code = demo.main(["--framework", "crewai", "--approve", "yes", "--model", "x"])
+    out = capsys.readouterr().out
+    assert code == 1
+    assert "Avisos realmente enviados: []" in out
+    assert "ATENCIÓN: ninguna herramienta pasó por la puerta" in out
