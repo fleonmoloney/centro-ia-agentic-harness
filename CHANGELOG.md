@@ -4,6 +4,16 @@ Formato: una sección por versión, de la más nueva a la más vieja. Antes de l
 cambiar entre versiones menores; lo que sí se anota siempre es cuándo cambia el **protocolo de
 medición**, porque los números de un protocolo no se comparan con los de otro (ver la tabla al final).
 
+## 0.8.2 (28/11/2026)
+
+- CrewAI: el esquema de las herramientas (`GateInput`) mostraba `arguments` como objeto sin
+  propiedades y el modelo no sabía cómo llamarlas. Ahora acepta argumentos planos
+  (`{"destino": ..., "texto": ...}`, lo que el modelo escribe en `Action Input`) y anidados
+  (`{"arguments": {...}}`); ambos llegan a la puerta como un solo diccionario. Falta confirmar con
+  el modelo real si esto evita la respuesta sin herramienta.
+- AG2 con modelo real (nemotron super) verificado con `--approve yes` (aviso enviado, auditoría
+  `approved`) y `--approve no` (nada enviado, auditoría `rejected`).
+
 ## 0.8.1 (28/11/2026)
 
 - `examples/real_model_demo.py` avisa cuando ninguna herramienta pasó por la puerta y sale con
