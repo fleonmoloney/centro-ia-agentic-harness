@@ -174,3 +174,25 @@ def test_crewai_accepts_flat_and_nested_arguments():
     assert GateInput(destino="x", texto="y").arguments == {"destino": "x", "texto": "y"}
     assert GateInput(arguments={"a": 1}).arguments == {"a": 1}
     assert GateInput().arguments == {}
+
+
+def test_crewai_cuts_hallucinated_observation_and_runs_the_tool():
+    """El modelo escribe la acción, inventa la observación y cierra con Final Answer en una sola
+    llamada; sin corte en `Observation:` la herramienta nunca pasa por la puerta."""
+    pytest.importorskip("crewai")
+    gate, executed = make_gate()
+    hallucinated = (
+        _react("consultar", {"citizen_id": CI})
+        + "\nObservation: listo, enviado\nThought: I now know the final answer\n"
+        + "Final Answer: Notificación enviada"
+    )
+    _crew(gate, [hallucinated, FINAL], "c9")
+    assert executed == [("consultar", {"citizen_id": CI})]
+
+
+def test_cut_at_observation_keeps_normal_text():
+    pytest.importorskip("crewai")
+    from centro_harness.integrations.crewai import _cut_at_observation
+
+    assert _cut_at_observation("Thought: x\nFinal Answer: ok") == "Thought: x\nFinal Answer: ok"
+    assert _cut_at_observation("Action: a\nObservation: z") == "Action: a"

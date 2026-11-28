@@ -4,6 +4,20 @@ Formato: una sección por versión, de la más nueva a la más vieja. Antes de l
 cambiar entre versiones menores; lo que sí se anota siempre es cuándo cambia el **protocolo de
 medición**, porque los números de un protocolo no se comparan con los de otro (ver la tabla al final).
 
+## 0.8.4 (28/11/2026)
+
+- **CrewAI: el adaptador corta la salida del modelo en `Observation:`.** Causa probable de las 4
+  corridas con modelo real (super x3, ultra x1) que respondían "Notificación enviada" sin llamar a
+  la herramienta: el modelo escribía la acción, inventaba la observación y cerraba con
+  `Final Answer` en una sola llamada, y CrewAI tomaba esa respuesta. Reproducido con un guion que
+  hace lo mismo; el test falla sin el corte. Falta confirmarlo con el modelo real.
+
+## 0.8.3 (28/11/2026)
+
+- `examples/real_model_demo.py --show-raw` imprime la salida cruda del modelo en cada llamada. Con
+  0.8.2 CrewAI siguió respondiendo sin llamar a la herramienta (super x3, ultra x1), así que
+  el esquema de argumentos no era la causa; con la salida cruda se ve qué escribe el modelo.
+
 ## 0.8.2 (28/11/2026)
 
 - CrewAI: el esquema de las herramientas (`GateInput`) mostraba `arguments` como objeto sin

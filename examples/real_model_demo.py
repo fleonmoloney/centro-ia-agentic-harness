@@ -183,10 +183,20 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--max-steps", type=int, default=6)
     p.add_argument("--approve", choices=["ask", "yes", "no"], default="ask")
     p.add_argument("--task", default=TAREA)
+    p.add_argument("--show-raw", action="store_true", help="imprime la salida cruda del modelo")
     args = p.parse_args(argv)
 
     gate, enviados = make_gate()
     llm, tracer = build_traced_llm(args)
+    if args.show_raw:
+        _generate = llm.generate
+
+        def _generate_raw(prompt, **kw):
+            out = _generate(prompt, **kw)
+            print(f"\n----- SALIDA CRUDA DEL MODELO -----\n{out}\n" + "-" * 35)
+            return out
+
+        llm.generate = _generate_raw
     print(f"Tarea: {args.task}\nFramework: {args.framework}\n")
     try:
         ok = {"harness": run_harness, "crewai": run_crewai}[args.framework](

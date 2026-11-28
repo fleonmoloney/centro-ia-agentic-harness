@@ -48,6 +48,17 @@ def _flatten(messages: str | list[dict[str, Any]]) -> str:
     return "\n\n".join(f"[{m.get('role', '?')}]\n{m.get('content', '')}" for m in messages)
 
 
+_STOP = "\nObservation:"
+
+
+def _cut_at_observation(text: str) -> str:
+    """El formato ReAct espera que el modelo pare antes de `Observation:`. Si sigue, inventa el
+    resultado de la herramienta y cierra con `Final Answer`: CrewAI toma esa respuesta y la
+    herramienta nunca se llama. Se corta ahí, como haría un `stop` del servidor."""
+    cut = text.find(_STOP)
+    return text if cut == -1 else text[:cut].rstrip()
+
+
 class HarnessCrewLLM(BaseLLM):
     """Adaptador: CrewAI llama a `call`, el harness responde con su LLM (con presupuesto)."""
 
@@ -57,7 +68,8 @@ class HarnessCrewLLM(BaseLLM):
 
     def call(self, messages, tools=None, callbacks=None, available_functions=None,
              from_task=None, from_agent=None, response_model=None) -> str:  # noqa: E501
-        return self._harness_llm.generate(_flatten(messages), label="crewai")
+        out = self._harness_llm.generate(_flatten(messages), label="crewai")
+        return _cut_at_observation(out)
 
     def supports_function_calling(self) -> bool:
         return False  # el equipo usa el formato ReAct en texto
