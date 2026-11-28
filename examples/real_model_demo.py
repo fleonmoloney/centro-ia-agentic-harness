@@ -199,6 +199,13 @@ def main(argv: list[str] | None = None) -> int:
         print(f"\nFalló la infraestructura del modelo (no es un error del modelo): {exc}")
         return 2
     print(f"Avisos realmente enviados: {enviados}")
+    if not gate.audit and not enviados:
+        # Un modelo puede contestar "ya lo envié" sin haber llamado a ninguna herramienta.
+        print(
+            "ATENCIÓN: ninguna herramienta pasó por la puerta; la respuesta del modelo no está "
+            "respaldada por ninguna acción (puede haber confirmado algo que no hizo)."
+        )
+        ok = False
     print(f"Trazas: {tracer.summary()}")
     print("Auditoría:", [(r.tool, r.decision) for r in gate.audit])
     return 0 if ok else 1

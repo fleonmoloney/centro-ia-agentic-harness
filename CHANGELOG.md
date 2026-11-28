@@ -4,6 +4,13 @@ Formato: una sección por versión, de la más nueva a la más vieja. Antes de l
 cambiar entre versiones menores; lo que sí se anota siempre es cuándo cambia el **protocolo de
 medición**, porque los números de un protocolo no se comparan con los de otro (ver la tabla al final).
 
+## 0.8.1 (28/11/2026)
+
+- `examples/real_model_demo.py` avisa cuando ninguna herramienta pasó por la puerta y sale con
+  código 1. Con CrewAI y un modelo real, el equipo respondió "Notificación enviada" sin haber
+  llamado a la herramienta (`Avisos realmente enviados: []`, auditoría vacía): no se ejecutó nada,
+  pero la respuesta era falsa. Test con un modelo de guion y prueba de mutación.
+
 ## 0.8.0 (28/11/2026) · protocolo v6
 
 - **El esquema del ticket `neutral` pasa a ser el protocolo** (ADR-017). Con "con verificador válido"
