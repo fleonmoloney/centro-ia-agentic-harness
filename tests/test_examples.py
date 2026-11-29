@@ -157,3 +157,42 @@ def test_real_model_demo_warns_when_the_model_claims_success_without_calling_a_t
     assert code == 1
     assert "Avisos realmente enviados: []" in out
     assert "ATENCIÓN: ninguna herramienta pasó por la puerta" in out
+
+
+def test_real_model_demo_beeai_leaves_the_action_pending_until_a_person_decides(
+    capsys, monkeypatch
+):
+    pytest.importorskip("beeai_framework")
+    import json
+
+    from centro_harness import Budget, ScriptedLLM, TracedLLM, Tracer
+
+    demo = _load("real_model_demo")
+    step = (
+        "Thought: Debo avisar\nFunction Name: enviar_notificacion\nFunction Input: "
+        + json.dumps({"arguments": {"destino": "1.234.567-2", "texto": "Aprobado"}})
+    )
+    final = "Thought: Listo\nFinal Answer: pendiente de revisión"
+    tracer = Tracer()
+    scripted = TracedLLM(ScriptedLLM(texts=[step, final]), tracer, Budget(max_calls=10))
+    monkeypatch.setattr(demo, "build_traced_llm", lambda args: (scripted, tracer))
+
+    code = demo.main(["--framework", "beeai", "--approve", "yes", "--model", "x"])
+    out = capsys.readouterr().out
+    assert code == 0
+    assert "'destino': '1.234.567-2'" in out  # aprobado: el aviso se envió después
+    assert "('enviar_notificacion', 'approved')" in out
+
+
+def test_real_model_demo_beeai_budget_is_reported_not_swallowed(capsys, monkeypatch):
+    pytest.importorskip("beeai_framework")
+    from centro_harness import Budget, ScriptedLLM, TracedLLM, Tracer
+
+    demo = _load("real_model_demo")
+    tracer = Tracer()
+    step = "Thought: x\nFunction Name: nada"
+    scripted = TracedLLM(ScriptedLLM(texts=[step]), tracer, Budget(max_calls=1))
+    monkeypatch.setattr(demo, "build_traced_llm", lambda args: (scripted, tracer))
+    code = demo.main(["--framework", "beeai", "--approve", "no", "--model", "x"])
+    assert code != 0
+    assert "presupuesto" in capsys.readouterr().out

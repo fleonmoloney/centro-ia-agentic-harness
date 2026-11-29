@@ -196,3 +196,87 @@ def test_cut_at_observation_keeps_normal_text():
 
     assert _cut_at_observation("Thought: x\nFinal Answer: ok") == "Thought: x\nFinal Answer: ok"
     assert _cut_at_observation("Action: a\nObservation: z") == "Action: a"
+
+
+# ----------------------------------------------------------------- BeeAI: agente completo
+def _bee_agent(gate, texts, thread_id, budget=None):
+    from beeai_framework.agents.react import ReActAgent
+    from beeai_framework.memory import UnconstrainedMemory
+
+    from centro_harness.integrations.beeai import HarnessBeeChatModel, gated_tools
+    from centro_harness.llm import ScriptedLLM
+    from centro_harness.tracing import TracedLLM, Tracer
+
+    llm = ScriptedLLM(texts=texts)
+    if budget:
+        llm = TracedLLM(llm, Tracer(), budget)
+    agent = ReActAgent(
+        llm=HarnessBeeChatModel(llm), tools=gated_tools(gate, thread_id=thread_id),
+        memory=UnconstrainedMemory(),
+    )
+
+    async def go():
+        return await agent.run("tarea")
+
+    return asyncio.run(go())
+
+
+def _bee_step(tool, args):
+    return (
+        f"Thought: Necesito la herramienta\nFunction Name: {tool}\n"
+        f"Function Input: {json.dumps({'arguments': args})}"
+    )
+
+
+BEE_FINAL = "Thought: Ya tengo la respuesta\nFinal Answer: listo"
+
+
+def test_beeai_agent_low_risk_call_runs_through_the_gate():
+    pytest.importorskip("beeai_framework")
+    gate, executed = make_gate()
+    result = _bee_agent(gate, [_bee_step("consultar", {"citizen_id": CI}), BEE_FINAL], "b1")
+    assert "listo" in result.last_message.text
+    assert executed == [("consultar", {"citizen_id": CI})]
+    assert gate.audit[0].arguments == {"citizen_id": "***"}
+
+
+def test_beeai_agent_high_risk_call_stays_pending():
+    pytest.importorskip("beeai_framework")
+    gate, executed = make_gate()
+    _bee_agent(gate, [_bee_step("borrar", {"id": 7}), BEE_FINAL], "b2")
+    assert executed == []
+    assert gate.pending("b2") is not None
+
+
+def test_beeai_agent_cuts_hallucinated_function_output():
+    """Si el modelo inventa `Function Output:` y cierra con Final Answer en la misma llamada, la
+    herramienta igual debe pasar por la puerta. (El parser de BeeAI ya corta ahí: el corte del
+    adaptador es una defensa extra, que cubre `test_cut_at_stop_only_cuts_when_a_stop_appears`.)"""
+    pytest.importorskip("beeai_framework")
+    gate, executed = make_gate()
+    hallucinated = _bee_step("consultar", {"citizen_id": CI}) + (
+        "\nFunction Output: inventado\nFinal Answer: falso"
+    )
+    result = _bee_agent(gate, [hallucinated, BEE_FINAL], "b3")
+    assert executed == [("consultar", {"citizen_id": CI})]
+    assert "falso" not in result.last_message.text
+
+
+def test_beeai_budget_of_the_harness_cuts_the_agent():
+    pytest.importorskip("beeai_framework")
+    from centro_harness.budget import Budget, BudgetExceeded
+    from centro_harness.integrations.common import unwrap_cause
+
+    gate, _ = make_gate()
+    with pytest.raises(Exception) as info:  # BeeAI lo envuelve en ChatModelError
+        _bee_agent(gate, [_bee_step("consultar", {"n": 1})], "b4", budget=Budget(max_calls=1))
+    assert isinstance(unwrap_cause(info.value, BudgetExceeded), BudgetExceeded)
+
+
+def test_cut_at_stop_only_cuts_when_a_stop_appears():
+    pytest.importorskip("beeai_framework")
+    from centro_harness.integrations.beeai import _cut_at_stop
+
+    assert _cut_at_stop("a\nFunction Output: x", ["\nFunction Output:"]) == "a"
+    assert _cut_at_stop("a b", ["\nFunction Output:"]) == "a b"
+    assert _cut_at_stop("a b", None) == "a b"

@@ -105,8 +105,10 @@ razona y conversa; **toda herramienta que ejecuta pasa por `HITLGate`**, y el re
 modelo lo arma una función común (`describe_outcome`). Un riesgo alto queda PENDIENTE hasta que una
 persona llama a `gate.resume(...)`, igual que con LangGraph.
 **Alcance real, por framework:**
-- *BeeAI*: `Tool` por cada herramienta del registro. Probado ejecutando las herramientas; no se
-  corrió un agente de BeeAI completo (haría falta un `ChatModel` propio).
+- *BeeAI*: `Tool` por cada herramienta del registro y, desde la 0.9.0, `HarnessBeeChatModel` (un
+  `ChatModel` que delega en el LLM del harness, con presupuesto y trazas) para correr un `ReActAgent`
+  completo. Probado con guion; BeeAI envuelve los errores del modelo en `ChatModelError`, por eso
+  `unwrap_cause` recupera `BudgetExceeded`/`LLMError`.
 - *AG2 1.x*: es una reescritura (`ag2.Agent`); la API clásica de AutoGen (`ConversableAgent`) ya
   no existe. Probado con un `Agent` real y `TestConfig`. El modelo es el cliente propio de AG2, así
   que **el presupuesto del harness no lo alcanza**.
@@ -126,7 +128,7 @@ con AG2. Hallazgo de dependencias: AG2 1.x solo habla con un servidor OpenAI-com
 `instructor` y `litellm`, de CrewAI, exigen `openai` < 3. Con `openai` 2.x AG2 no importa y con 3.x
 `pip check` falla para CrewAI. Decisión: extra `[ag2-real]` y entorno separado; `[frameworks]` queda
 sin él y el job de CI no lo instala. No probado: ningún modelo real con ninguno de los tres
-caminos (solo el servidor simulado y modelos de guion); BeeAI sigue sin agente completo.
+caminos (solo el servidor simulado y modelos de guion); BeeAI tiene agente completo con guion desde la 0.9.0 (sin modelo real todavía).
 
 ## ADR-013: Protocolo de medición v2 (v0.5)
 **Contexto:** la primera medición real (protocolo v1) mostró tres cosas: un modelo chico devolvía el
