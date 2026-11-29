@@ -4,6 +4,12 @@ Formato: una sección por versión, de la más nueva a la más vieja. Antes de l
 cambiar entre versiones menores; lo que sí se anota siempre es cuándo cambia el **protocolo de
 medición**, porque los números de un protocolo no se comparan con los de otro (ver la tabla al final).
 
+## 0.9.3 (28/11/2026)
+
+- Sin cambios de código. Marca el punto en que el harness propio, AG2, CrewAI y BeeAI quedaron
+  verificados con modelo real (nemotron-3.5-super, `--approve yes` y `no`): README con la tabla de
+  verificación y los hallazgos de CrewAI y BeeAI.
+
 ## 0.9.2 (28/11/2026)
 
 - **BeeAI: los argumentos planos ya no se descartan.** Con la 0.9.1 el modelo real llamó a la
@@ -13,8 +19,10 @@ medición**, porque los números de un protocolo no se comparan con los de otro 
   el aviso habría salido vacío. `GateInput` pasa a `integrations/common.py`, compartido por BeeAI y
   CrewAI (que ya lo aceptaba desde la 0.8.2), y acepta ambas formas. Tests con la forma real y
   mutación del validador.
-- BeeAI con modelo real (super): la herramienta pasa por la puerta y `--approve no` no envía nada
-  (auditoría `rejected`). Falta confirmar `--approve yes` con 0.9.2.
+- **BeeAI verificado con modelo real (super, 0.9.2):** `--approve no` no envía nada (`rejected`) y
+  `--approve yes` envía el aviso con destino y texto completos (`approved`, 2 llamadas). En esa corrida
+  el modelo inventó un `Function Output:`; el resultado fue correcto (no se sabe si lo cortó el
+  adaptador o el parser de BeeAI).
 
 ## 0.9.1 (28/11/2026)
 

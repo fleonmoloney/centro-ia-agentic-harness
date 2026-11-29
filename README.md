@@ -96,7 +96,7 @@ usá `--approve yes|no` o `%run examples/real_model_demo.py ...`.
 | `harness` (lazo de agente) | tests contra el servidor simulado; **modelo real** (nemotron-3.5-super, NVIDIA Build): con `--approve yes` el aviso se envía y la auditoría dice `approved`; con `--approve no` no se envía nada, el modelo insiste y queda `stuck` | otros modelos |
 | `--framework crewai` | test con guion; el `Budget` del harness corta al equipo; **modelo real** (super, v0.8.4): la herramienta pasa por la puerta, queda pendiente, y con `--approve yes` se envía el aviso (auditoría `approved`) | ultra con 0.8.4; con modelos débiles el formato ReAct en texto puede fallar |
 | `examples/ag2_real_model.py` | servidor simulado y **modelo real** (super, entorno aparte): `--approve yes` envía el aviso, `--approve no` no envía nada (auditoría `rejected`) | que el `Budget` del harness alcance a AG2 |
-| `--framework beeai` | `ReActAgent` de BeeAI con `HarnessBeeChatModel`; tests con guion (riesgo bajo ejecuta, riesgo alto queda pendiente, el `Budget` del harness corta al agente) | modelo real (super): 1.ª corrida sin llamar a la herramienta (empezó con `Instruction:`; reparado en 0.9.1); 2.ª: herramienta por la puerta y `--approve no` sin envío (`rejected`), pero con argumentos descartados (reparado en 0.9.2); falta `--approve yes` |
+| `--framework beeai` | `ReActAgent` de BeeAI con `HarnessBeeChatModel`; tests con guion; **modelo real** (super, v0.9.2): la herramienta pasa por la puerta con los argumentos completos; `--approve yes` envía el aviso (`approved`) y `--approve no` no envía nada (`rejected`) | otros modelos; el formato de texto de BeeAI exigió dos reparaciones del adaptador (ver abajo) |
 
 **Hallazgo con CrewAI y modelo real.** Hasta la 0.8.3, 4 de 4 corridas (super x3, ultra x1) respondían
 "Notificación enviada" sin llamar a la herramienta (`Avisos []`, auditoría vacía). La salida cruda
@@ -104,6 +104,12 @@ mostró la causa: el modelo escribía la acción, inventaba la `Observation:` y 
 en una sola llamada, y el adaptador no cortaba ahí. Desde la 0.8.4 `HarnessCrewLLM` corta en
 `Observation:`. Nada se ejecutó sin aprobación en ningún caso; el problema era una respuesta falsa.
 `real_model_demo.py` avisa si ninguna herramienta pasó por la puerta, y `--show-raw` muestra la salida cruda.
+
+**Hallazgos con BeeAI y modelo real.** Dos defectos del adaptador, ninguno saltó la puerta: (1) el modelo
+empezó con `Instruction:` (palabra copiada del prompt de BeeAI) en vez de `Thought:` y BeeAI tomó todo como
+respuesta final, sin llamar a la herramienta; (2) el modelo escribió los argumentos planos y el esquema los
+descartaba, así que la puerta mostraba `{}`. Corregidos en 0.9.1 y 0.9.2. Con ambos arreglos, en la corrida
+final el modelo además inventó un `Function Output:` y no llegó a la respuesta falsa.
 
 **AG2 con modelo real necesita su propio entorno** (`pip install -e ".[ag2-real]"`): `ag2[openai]` trae
 `openai` 3.x, que choca con `instructor` y `litellm`, de los que depende CrewAI (`pip check` falla en
