@@ -205,3 +205,30 @@ def test_paused_run_survives_a_restart(tmp_path):
     run = runner2.resume(AgentRun.from_json(saved), approved=True, reviewer="ana")
     assert run.status == "done"
     assert executed2 == [("borrar", {"id": 5})]
+
+
+# ------------------------------------------------- parámetros declarados de las herramientas
+def _agent_prompt(spec: ToolSpec) -> str:
+    registry = ToolRegistry()
+    registry.register(spec, lambda **kw: "ok")
+    llm = ScriptedLLM(structured=[answer("listo")])
+    AgentRunner(llm, HITLGate(registry)).start("tarea", run_id="p-1")
+    return llm.prompts[0]
+
+
+def test_agent_prompt_lists_declared_parameters():
+    spec = ToolSpec(
+        name="consultar", risk=Risk.LOW, description="Consulta un trámite",
+        parameters={"numero": "entero: número del trámite", "verbose": ""},
+    )
+    prompt = _agent_prompt(spec)
+    assert "- consultar(numero, verbose): Consulta un trámite" in prompt
+    assert "    numero: entero: número del trámite" in prompt
+    assert "\n    verbose\n" in prompt
+
+
+def test_agent_prompt_is_unchanged_without_declared_parameters():
+    """Sin `parameters` el prompt es el mismo de siempre: el protocolo v6 no cambia."""
+    prompt = _agent_prompt(ToolSpec(name="consultar", risk=Risk.LOW, description="Consulta"))
+    assert "- consultar: Consulta\n" in prompt
+    assert "    " not in prompt.split("Herramientas:")[1].split("Regla:")[0]

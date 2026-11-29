@@ -17,7 +17,7 @@ from typing import Any
 from pydantic import BaseModel
 
 from centro_harness.hitl import HITLGate
-from centro_harness.integrations.common import GateInput, describe_outcome
+from centro_harness.integrations.common import GateInput, describe_outcome, tool_description
 
 try:
     from crewai import BaseLLM
@@ -76,6 +76,6 @@ def _make_tool(gate: HITLGate, name: str, description: str, thread_id: str) -> B
 
 def gated_crew_tools(gate: HITLGate, *, thread_id: str) -> list[BaseTool]:
     return [
-        _make_tool(gate, spec.name, spec.description or f"Herramienta {spec.name}", thread_id)
+        _make_tool(gate, spec.name, tool_description(spec), thread_id)
         for spec in gate.registry.specs()
     ]

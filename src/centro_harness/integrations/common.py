@@ -6,7 +6,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field, model_validator
 
-from centro_harness.hitl import GateOutcome, ToolRegistry
+from centro_harness.hitl import GateOutcome, ToolRegistry, ToolSpec
 
 
 def describe_outcome(outcome: GateOutcome, registry: ToolRegistry) -> str:
@@ -59,3 +59,11 @@ class GateInput(BaseModel):
         ):
             return {"arguments": data}
         return data
+
+
+def tool_description(spec: ToolSpec) -> str:
+    """Descripción que ven los frameworks: la de la herramienta y, si se declararon, sus argumentos
+    (los esquemas de entrada son genéricos, así que los nombres viajan en el texto)."""
+    base = spec.description or f"Herramienta {spec.name}"
+    args = spec.arguments_text()
+    return f"{base}. Argumentos: {args}" if args else base
