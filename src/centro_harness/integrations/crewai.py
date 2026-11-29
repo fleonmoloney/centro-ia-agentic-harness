@@ -14,32 +14,16 @@ from __future__ import annotations
 
 from typing import Any
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel
 
 from centro_harness.hitl import HITLGate
-from centro_harness.integrations.common import describe_outcome
+from centro_harness.integrations.common import GateInput, describe_outcome
 
 try:
     from crewai import BaseLLM
     from crewai.tools import BaseTool
 except ImportError as exc:  # pragma: no cover - depende del extra
     raise ImportError("Falta CrewAI: pip install -e '.[crewai]'") from exc
-
-
-class GateInput(BaseModel):
-    """Acepta los argumentos planos (`{"destino": ..., "texto": ...}`, lo que el modelo suele
-    escribir en `Action Input`) o anidados (`{"arguments": {...}}`); ambos llegan a la puerta
-    como un solo diccionario. Los nombres figuran en la descripción de la herramienta."""
-
-    arguments: dict[str, Any] = Field(default_factory=dict, description="Argumentos")
-
-    @model_validator(mode="before")
-    @classmethod
-    def _wrap_flat(cls, data: Any) -> Any:
-        if isinstance(data, dict) and not (set(data) <= {"arguments"} and (
-                "arguments" not in data or isinstance(data["arguments"], dict))):
-            return {"arguments": data}
-        return data
 
 
 def _flatten(messages: str | list[dict[str, Any]]) -> str:

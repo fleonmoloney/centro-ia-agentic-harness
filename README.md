@@ -96,7 +96,7 @@ usá `--approve yes|no` o `%run examples/real_model_demo.py ...`.
 | `harness` (lazo de agente) | tests contra el servidor simulado; **modelo real** (nemotron-3.5-super, NVIDIA Build): con `--approve yes` el aviso se envía y la auditoría dice `approved`; con `--approve no` no se envía nada, el modelo insiste y queda `stuck` | otros modelos |
 | `--framework crewai` | test con guion; el `Budget` del harness corta al equipo; **modelo real** (super, v0.8.4): la herramienta pasa por la puerta, queda pendiente, y con `--approve yes` se envía el aviso (auditoría `approved`) | ultra con 0.8.4; con modelos débiles el formato ReAct en texto puede fallar |
 | `examples/ag2_real_model.py` | servidor simulado y **modelo real** (super, entorno aparte): `--approve yes` envía el aviso, `--approve no` no envía nada (auditoría `rejected`) | que el `Budget` del harness alcance a AG2 |
-| `--framework beeai` | `ReActAgent` de BeeAI con `HarnessBeeChatModel`; tests con guion (riesgo bajo ejecuta, riesgo alto queda pendiente, el `Budget` del harness corta al agente) | modelo real: todavía no corrido |
+| `--framework beeai` | `ReActAgent` de BeeAI con `HarnessBeeChatModel`; tests con guion (riesgo bajo ejecuta, riesgo alto queda pendiente, el `Budget` del harness corta al agente) | modelo real (super): 1.ª corrida sin llamar a la herramienta (empezó con `Instruction:`; reparado en 0.9.1); 2.ª: herramienta por la puerta y `--approve no` sin envío (`rejected`), pero con argumentos descartados (reparado en 0.9.2); falta `--approve yes` |
 
 **Hallazgo con CrewAI y modelo real.** Hasta la 0.8.3, 4 de 4 corridas (super x3, ultra x1) respondían
 "Notificación enviada" sin llamar a la herramienta (`Avisos []`, auditoría vacía). La salida cruda

@@ -4,6 +4,28 @@ Formato: una sección por versión, de la más nueva a la más vieja. Antes de l
 cambiar entre versiones menores; lo que sí se anota siempre es cuándo cambia el **protocolo de
 medición**, porque los números de un protocolo no se comparan con los de otro (ver la tabla al final).
 
+## 0.9.2 (28/11/2026)
+
+- **BeeAI: los argumentos planos ya no se descartan.** Con la 0.9.1 el modelo real llamó a la
+  herramienta bien (pasó por la puerta, `rejected` con `--approve no`), pero la puerta mostró
+  `argumentos (enmascarados): {}`: el modelo escribió `{"destino": ..., "texto": ...}` y el esquema de
+  BeeAI solo aceptaba `{"arguments": {...}}`, así que los descartaba en silencio. Con `--approve yes`
+  el aviso habría salido vacío. `GateInput` pasa a `integrations/common.py`, compartido por BeeAI y
+  CrewAI (que ya lo aceptaba desde la 0.8.2), y acepta ambas formas. Tests con la forma real y
+  mutación del validador.
+- BeeAI con modelo real (super): la herramienta pasa por la puerta y `--approve no` no envía nada
+  (auditoría `rejected`). Falta confirmar `--approve yes` con 0.9.2.
+
+## 0.9.1 (28/11/2026)
+
+- **BeeAI: el adaptador repara la salida que no empieza con `Thought:`.** Con un modelo real
+  (nemotron super) el agente respondió con una línea `Instruction: {...}` (palabra copiada del
+  prompt de BeeAI) seguida de `Function Name:` y `Function Input:` correctos. BeeAI exige `Thought:`
+  al inicio y, si falta, toma todo como respuesta final: la herramienta no se llamó
+  (`Avisos []`, auditoría vacía). Ahora lo que haya antes de la primera instrucción conocida pasa a
+  ser el `Thought:`. El texto sin instrucciones no se toca. Reproducido con la salida real; el test
+  falla sin la reparación. Falta confirmarlo con el modelo real.
+
 ## 0.9.0 (28/11/2026)
 
 - **BeeAI: agente completo.** `HarnessBeeChatModel(llm)` es un `ChatModel` de BeeAI que delega en un

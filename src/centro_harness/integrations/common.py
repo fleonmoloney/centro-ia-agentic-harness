@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+from typing import Any
+
+from pydantic import BaseModel, Field, model_validator
+
 from centro_harness.hitl import GateOutcome, ToolRegistry
 
 
@@ -36,3 +40,22 @@ def unwrap_cause(exc: BaseException, *types: type[BaseException]) -> BaseExcepti
         seen.add(id(cur))
         cur = cur.__cause__ or cur.__context__
     return None
+
+
+class GateInput(BaseModel):
+    """Entrada genérica de las herramientas con puerta. Acepta los argumentos planos
+    (`{"destino": ..., "texto": ...}`, lo que los modelos suelen escribir) o anidados
+    (`{"arguments": {...}}`); ambos llegan a la puerta como un solo diccionario. Sin esto, los
+    argumentos planos se descartaban en silencio y la herramienta corría con `{}`."""
+
+    arguments: dict[str, Any] = Field(default_factory=dict, description="Argumentos")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _wrap_flat(cls, data: Any) -> Any:
+        if isinstance(data, dict) and not (
+            set(data) <= {"arguments"}
+            and ("arguments" not in data or isinstance(data["arguments"], dict))
+        ):
+            return {"arguments": data}
+        return data
