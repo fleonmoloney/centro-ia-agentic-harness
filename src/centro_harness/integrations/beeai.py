@@ -19,7 +19,7 @@ from collections.abc import AsyncGenerator
 from typing import Any
 
 from centro_harness.hitl import HITLGate
-from centro_harness.integrations.common import GateInput, describe_outcome
+from centro_harness.integrations.common import GateInput, describe_outcome, tool_description
 
 try:
     from beeai_framework.backend import AssistantMessage, ChatModel, ChatModelOutput
@@ -41,7 +41,7 @@ class GatedBeeTool(Tool[GateInput, ToolRunOptions, StringToolOutput]):
         self._thread_id = thread_id
         self.name = tool_name
         spec = gate.registry.spec(tool_name)
-        self.description = (spec.description if spec else "") or f"Herramienta {tool_name}"
+        self.description = tool_description(spec) if spec else f"Herramienta {tool_name}"
 
     @property
     def input_schema(self) -> type[GateInput]:

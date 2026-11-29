@@ -126,6 +126,7 @@ from centro_harness import HITLGate, Risk, ToolRegistry, ToolSpec
 
 registry = ToolRegistry()
 registry.register(ToolSpec(name="borrar_registro", risk=Risk.HIGH), lambda **kw: "borrado")
+# opcional: ToolSpec(..., parameters={"id": "entero: id del registro"}) se lo muestra al modelo
 gate = HITLGate(registry, authorized_reviewers={"supervisora"})
 
 pedido = gate.submit("borrar_registro", {"id": 7}, thread_id="caso-1")
@@ -297,20 +298,22 @@ Comandos: `harness-evals`, `harness-compare`, `harness-mockmodel`
 (`python -m centro_harness.evals|compare|mockmodel`). Las integraciones (`centro_harness.integrations`)
 son extras opcionales y no forman parte de esta lista.
 
-## Estado de verificación (27/11/2026)
+## Estado de verificación (28/11/2026)
 
 **Verificado en el entorno de desarrollo** (Linux, Python 3.13):
 
-- 214 pruebas y `ruff` en verde; 32 de 32 casos deterministas. Los ejemplos de `examples/` están
+- 235 pruebas y `ruff` en verde; 32 de 32 casos deterministas. Los ejemplos de `examples/` están
   cubiertos por `tests/test_examples.py`.
 - **Prueba de mutación:** se rompió a propósito la puerta HITL (aprobar todo), el tope de pasos, el
   enmascarado recursivo y cada cambio de protocolo; la suite lo detecta.
 - Cliente HTTP, modelos de razonamiento, `Retry-After`, cuota agotada y reporte parcial: contra
   servidores HTTP simulados en un hilo.
 - Integraciones (AG2, CrewAI, BeeAI): una acción de riesgo alto queda pendiente y nada se ejecuta
-  sin aprobación, **con modelos de guion**.
+  sin aprobación, **con modelos de guion** y, desde la 0.9.2, también **con un modelo real** (ver la
+  tabla de arriba).
 
-**Reportado por el autor:** el CI de GitHub en verde en Python 3.10, 3.11 y 3.12 (Linux, 27/11/2026);
+**Reportado por el autor:** el CI de GitHub en verde en Python 3.10, 3.11, 3.12 y 3.13 (Linux, v0.9.3,
+28/11/2026);
 `pytest` completo en **Windows con Python 3.14.8**, todas las pruebas pasan (27/11/2026; sin anotar
 si estaban instalados los extras de frameworks, que pide Python 3.11–3.13); Windows (cmd) y GitHub
 Codespaces (Docker) con la v0.3.0; `pytest` con `.[dev,frameworks]` en Colab (211 pruebas, ninguna
@@ -320,22 +323,28 @@ mediciones de arriba con modelos reales.
 **No verificado:**
 
 - Windows en el CI: corre solo en `ubuntu-latest`. Python 3.14 tampoco está en la matriz del CI.
-- `OpenAILLM`, Ollama y vLLM no se ejecutaron. Las integraciones no se probaron con un modelo
-  real ni en conversación entre varios agentes (BeeAI, solo a nivel de herramienta).
+  El job de frameworks corre solo en Python 3.12.
+- `OpenAILLM`, Ollama y vLLM no se ejecutaron. Las integraciones se probaron con un solo modelo
+  real (nemotron-3.5-super, una tarea de una sola acción) y no en conversación entre varios agentes.
 - Una repetición por caso: no hay estimación de la variabilidad entre corridas de los modelos por API.
 
 ## Límites conocidos
 
 - **La suite determinista no mide la calidad de ningún modelo**: usa un guion. La live sí, pero 19
   casos con una repetición dan intervalos anchos.
-- **`live-categoria-otro` es discutible** (dos personas razonables pueden discrepar sobre si "¿en qué
-  horario atienden?" es `otro` o `trámite`); su resultado varía entre corridas y no debe leerse
-  como capacidad del modelo.
+- **`live-categoria-otro` sigue siendo una pregunta de criterio.** El caso ya se reformuló en la 0.5.0
+  (ahora es una felicitación sin trámite, que debería ser `otro`, en vez de "¿en qué horario
+  atienden?"). Con esa versión falló una sola vez entre las corridas registradas (ultra, protocolo
+  v4, que respondió `trámite`) y pasó en las 5 corridas del protocolo v6. No lo cambié: no hay
+  evidencia de que mida mal, y cambiarlo rompería la comparación con las tablas.
 - **Los casos `no-se-inventa` dependen del esquema** (ver el experimento): desde el v6 usan
   `neutral`; con `standard` miden en parte el prompt. Con `neutral`, `gpt-oss` todavía cambia el
   último dígito de la cédula inválida de la consulta en 2 de 3 repeticiones.
-- **Las herramientas del agente no declaran sus parámetros en el prompt** (`ToolSpec` no los
-  describe): el modelo los infiere del nombre y de la observación.
+- **Las herramientas de la evaluación no declaran sus parámetros de forma estructurada**: sus
+  descripciones nombran los argumentos ("Argumento: numero") y el modelo infiere el resto. Desde la
+  0.10.0 `ToolSpec(parameters={...})` permite declararlos y el agente y las tres integraciones se
+  los muestran al modelo; la evaluación no lo usa, para no cambiar el prompt del agente medido en el
+  protocolo v6. Medir si ayuda es un experimento pendiente (como `--ticket-schema`).
 - **Las observaciones de las herramientas son texto no confiable que vuelve al prompt.** El prompt
   le pide al modelo tratarlas como datos; eso es una mitigación. La garantía es la puerta: una
   acción de riesgo alto no se ejecuta sin aprobación, sea cual sea el modelo. No hay detección de
@@ -365,7 +374,7 @@ src/centro_harness/   agent · hitl · budget · reflection · schemas · jsonut
                       integrations/ (beeai · ag2 · crewai)
 evals/cases.jsonl     32 casos deterministas (CI)
 evals/live_cases.jsonl  19 casos con modelo real
-tests/                214 pruebas
+tests/                235 pruebas
 examples/             hitl_demo.py · agent_demo.py (sin modelo, sin API key)
                       real_model_demo.py (harness / CrewAI) · ag2_real_model.py (entorno aparte)
 docs/                 architecture.md (ADR 001-017) · evals.md · providers.md · historial-mediciones.md

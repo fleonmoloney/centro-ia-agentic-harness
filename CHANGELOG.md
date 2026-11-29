@@ -4,9 +4,21 @@ Formato: una sección por versión, de la más nueva a la más vieja. Antes de l
 cambiar entre versiones menores; lo que sí se anota siempre es cuándo cambia el **protocolo de
 medición**, porque los números de un protocolo no se comparan con los de otro (ver la tabla al final).
 
+## 0.10.0 (28/11/2026)
+
+- **`ToolSpec.parameters`** (opcional): nombre del argumento → texto breve. Si se declara, el prompt
+  del agente muestra `nombre(a, b)` y una línea por argumento, y las integraciones de BeeAI, CrewAI y
+  AG2 agregan "Argumentos: ..." a la descripción de cada herramienta (sus esquemas de entrada siguen
+  siendo genéricos). Sin `parameters` todo queda igual: el prompt del agente es idéntico y **el
+  protocolo sigue siendo el v6**; las herramientas de la evaluación no lo usan. Tests con mutación.
+- README: se corrige lo de `live-categoria-otro`, que ya estaba reformulado desde la 0.5.0 y se
+  describía con el texto viejo; no se cambia el caso (pasó en las 5 corridas del v6).
+- 235 pruebas.
+
 ## 0.9.3 (28/11/2026)
 
-- Sin cambios de código. Marca el punto en que el harness propio, AG2, CrewAI y BeeAI quedaron
+- Sin cambios de código (README: CI en verde en Python 3.10–3.13, conteo de pruebas y límites
+  actualizados). Marca el punto en que el harness propio, AG2, CrewAI y BeeAI quedaron
   verificados con modelo real (nemotron-3.5-super, `--approve yes` y `no`): README con la tabla de
   verificación y los hallazgos de CrewAI y BeeAI.
 

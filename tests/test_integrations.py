@@ -332,3 +332,54 @@ def test_gate_input_is_shared_and_accepts_both_shapes():
     assert GateInput(destino="x").arguments == {"destino": "x"}
     assert GateInput(arguments={"a": 1}).arguments == {"a": 1}
     assert GateInput().arguments == {}
+
+
+# ------------------------------------------------ parámetros declarados en las integraciones
+def _gate_with_params():
+    registry = ToolRegistry()
+    registry.register(
+        ToolSpec(
+            name="avisar", risk=Risk.LOW, description="Envía un aviso",
+            parameters={"destino": "cédula", "texto": ""},
+        ),
+        lambda **kw: "ok",
+    )
+    registry.register(ToolSpec(name="plana", risk=Risk.LOW, description="Sin parámetros"),
+                      lambda **kw: "ok")
+    return HITLGate(registry)
+
+
+def test_tool_description_includes_declared_arguments_only_when_declared():
+    from centro_harness.integrations.common import tool_description
+
+    specs = {s.name: s for s in _gate_with_params().registry.specs()}
+    assert tool_description(specs["avisar"]) == ARGS_TEXT
+    assert tool_description(specs["plana"]) == "Sin parámetros"
+
+
+ARGS_TEXT = "Envía un aviso. Argumentos: destino (cédula), texto"
+
+
+def test_beeai_tools_show_declared_arguments():
+    pytest.importorskip("beeai_framework")
+    from centro_harness.integrations.beeai import gated_tools
+
+    tools = {t.name: t.description for t in gated_tools(_gate_with_params(), thread_id="x")}
+    assert tools["avisar"] == ARGS_TEXT
+    assert tools["plana"] == "Sin parámetros"
+
+
+def test_crewai_tools_show_declared_arguments():
+    pytest.importorskip("crewai")
+    from centro_harness.integrations.crewai import gated_crew_tools
+
+    tools = {t.name: t.description for t in gated_crew_tools(_gate_with_params(), thread_id="x")}
+    assert ARGS_TEXT in tools["avisar"]
+
+
+def test_ag2_tools_show_declared_arguments():
+    pytest.importorskip("ag2")
+    from centro_harness.integrations.ag2 import gated_ag2_tools
+
+    tools = gated_ag2_tools(_gate_with_params(), thread_id="x")
+    assert any(ARGS_TEXT in str(getattr(t, "description", "") or t.schema) for t in tools)

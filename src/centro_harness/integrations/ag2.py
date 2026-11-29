@@ -16,7 +16,7 @@ from __future__ import annotations
 from typing import Any
 
 from centro_harness.hitl import HITLGate
-from centro_harness.integrations.common import describe_outcome
+from centro_harness.integrations.common import describe_outcome, tool_description
 
 try:
     from ag2 import Agent
@@ -38,7 +38,7 @@ def gated_ag2_tools(gate: HITLGate, *, thread_id: str) -> list[FunctionTool]:
 
         fn = make(spec.name)
         fn.__name__ = spec.name
-        fn.__doc__ = spec.description or f"Herramienta {spec.name}"
+        fn.__doc__ = tool_description(spec)
         tools.append(FunctionTool.ensure_tool(fn))
     return tools
 

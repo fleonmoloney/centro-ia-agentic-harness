@@ -43,9 +43,22 @@ class Risk(str, Enum):
 
 
 class ToolSpec(BaseModel):
+    """Qué es una herramienta. `parameters` es opcional: nombre del argumento → texto breve
+    ("entero: número del trámite"). Si se declara, el agente y las integraciones se lo muestran al
+    modelo; si no, todo funciona como antes (la descripción puede nombrar los argumentos)."""
+
     name: str
     risk: Risk
     description: str = ""
+    parameters: dict[str, str] = Field(default_factory=dict)
+
+    def signature(self) -> str:
+        """`nombre(a, b)` con los parámetros declarados; solo `nombre` si no hay ninguno."""
+        return f"{self.name}({', '.join(self.parameters)})" if self.parameters else self.name
+
+    def arguments_text(self) -> str:
+        """`a (texto a), b (texto b)`; vacío si no se declararon parámetros."""
+        return ", ".join(f"{n} ({d})" if d else n for n, d in self.parameters.items())
 
 
 Decision = Literal[
