@@ -280,3 +280,55 @@ def test_cut_at_stop_only_cuts_when_a_stop_appears():
     assert _cut_at_stop("a\nFunction Output: x", ["\nFunction Output:"]) == "a"
     assert _cut_at_stop("a b", ["\nFunction Output:"]) == "a b"
     assert _cut_at_stop("a b", None) == "a b"
+
+
+def test_beeai_agent_repairs_output_that_starts_with_instruction_instead_of_thought():
+    """Salida real de nemotron-super: empieza con "Instruction:" (copiado del prompt de BeeAI)
+    y sigue con Function Name / Function Input. Sin `Thought:` BeeAI la tomaba como respuesta
+    final y la herramienta nunca pasaba por la puerta."""
+    pytest.importorskip("beeai_framework")
+    gate, executed = make_gate()
+    raw = (
+        'Instruction: {"citizen_id":"' + CI + '"}\n'
+        "Function Name: consultar\n"
+        f"Function Input: {json.dumps({'arguments': {'citizen_id': CI}})}"
+    )
+    result = _bee_agent(gate, [raw, BEE_FINAL], "b5")
+    assert executed == [("consultar", {"citizen_id": CI})]
+    assert "listo" in result.last_message.text
+
+
+def test_ensure_thought_only_repairs_when_needed():
+    pytest.importorskip("beeai_framework")
+    from centro_harness.integrations.beeai import _ensure_thought
+
+    ok = "Thought: x\nFunction Name: a\nFunction Input: {}"
+    assert _ensure_thought(ok) == ok
+    assert _ensure_thought("Hola, ¿en qué te ayudo?") == "Hola, ¿en qué te ayudo?"
+    fixed = _ensure_thought("Instruction: pido\nFunction Name: a\nFunction Input: {}")
+    assert fixed.splitlines()[0] == "Thought: pido"
+    assert fixed.splitlines()[1] == "Function Name: a"
+    assert _ensure_thought("Function Name: a\nFunction Input: {}").startswith("Thought: ")
+    only_final = _ensure_thought("Final Answer: hola").splitlines()
+    assert only_final == ["Thought: Continúo con el pedido.", "Final Answer: hola"]
+
+
+def test_beeai_agent_accepts_flat_arguments_without_dropping_them():
+    """Salida real de nemotron-super: `Function Input: {"destino": ..., "texto": ...}`, sin el
+    envoltorio `arguments`. Antes BeeAI los descartaba y la herramienta corría con `{}`."""
+    pytest.importorskip("beeai_framework")
+    gate, executed = make_gate()
+    step = (
+        "Thought: consulto\nFunction Name: consultar\n"
+        f"Function Input: {json.dumps({'citizen_id': CI})}"
+    )
+    _bee_agent(gate, [step, BEE_FINAL], "b6")
+    assert executed == [("consultar", {"citizen_id": CI})]
+
+
+def test_gate_input_is_shared_and_accepts_both_shapes():
+    from centro_harness.integrations.common import GateInput
+
+    assert GateInput(destino="x").arguments == {"destino": "x"}
+    assert GateInput(arguments={"a": 1}).arguments == {"a": 1}
+    assert GateInput().arguments == {}

@@ -18,10 +18,8 @@ from __future__ import annotations
 from collections.abc import AsyncGenerator
 from typing import Any
 
-from pydantic import BaseModel, Field
-
 from centro_harness.hitl import HITLGate
-from centro_harness.integrations.common import describe_outcome
+from centro_harness.integrations.common import GateInput, describe_outcome
 
 try:
     from beeai_framework.backend import AssistantMessage, ChatModel, ChatModelOutput
@@ -31,10 +29,6 @@ try:
     from beeai_framework.tools import StringToolOutput, Tool, ToolRunOptions
 except ImportError as exc:  # pragma: no cover - depende del extra
     raise ImportError("Falta BeeAI: pip install -e '.[beeai]'") from exc
-
-
-class GateInput(BaseModel):
-    arguments: dict[str, Any] = Field(default_factory=dict, description="Argumentos")
 
 
 class GatedBeeTool(Tool[GateInput, ToolRunOptions, StringToolOutput]):
@@ -83,6 +77,26 @@ def _cut_at_stop(text: str, stops: list[str] | None) -> str:
     return text[: min(cuts)].rstrip() if cuts else text
 
 
+_PREFIXES = ("Thought:", "Function Name:", "Final Answer:")
+
+
+def _ensure_thought(text: str) -> str:
+    """BeeAI exige que la salida empiece con `Thought:`; si empieza con otra cosa toma TODO como
+    respuesta final y la herramienta nunca se llama. Visto con un modelo real: copió la palabra
+    "Instruction:" del prompt de BeeAI y siguió con `Function Name:` / `Function Input:`. Si hay un
+    paso de herramienta (o una respuesta final) sin `Thought:` antes, lo que haya antes pasa a ser
+    el `Thought:`. El texto sin ninguna instrucción conocida no se toca."""
+    lines = text.strip().splitlines()
+    if not lines or lines[0].lstrip().startswith("Thought:"):
+        return text
+    first = next((i for i, ln in enumerate(lines) if ln.lstrip().startswith(_PREFIXES)), None)
+    if first is None:
+        return text
+    before = " ".join(ln.strip() for ln in lines[:first] if ln.strip())
+    before = before.removeprefix("Instruction:").strip()[:200] or "Continúo con el pedido."
+    return "\n".join([f"Thought: {before}", *lines[first:]])
+
+
 class HarnessBeeChatModel(ChatModel):
     """Adaptador: BeeAI llama al modelo, el harness responde con su LLM (con presupuesto)."""
 
@@ -104,7 +118,9 @@ class HarnessBeeChatModel(ChatModel):
     def _answer(self, input: ChatModelInput) -> ChatModelOutput:
         stops = list(input.stop_sequences or []) + ["\nFunction Output:"]
         text = self._harness_llm.generate(_flatten(input.messages), label="beeai")
-        return ChatModelOutput(output=[AssistantMessage(_cut_at_stop(text, stops))])
+        return ChatModelOutput(
+            output=[AssistantMessage(_ensure_thought(_cut_at_stop(text, stops)))]
+        )
 
     async def _create(self, input: ChatModelInput, run: RunContext) -> ChatModelOutput:
         return self._answer(input)
