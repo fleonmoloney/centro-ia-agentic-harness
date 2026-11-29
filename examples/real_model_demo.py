@@ -159,9 +159,51 @@ def run_crewai(args, llm, gate, enviados):
     return True
 
 
+def run_beeai(args, llm, gate, enviados):
+    try:
+        import asyncio
+
+        from beeai_framework.agents.react import ReActAgent
+        from beeai_framework.memory import UnconstrainedMemory
+
+        from centro_harness.integrations.beeai import HarnessBeeChatModel, gated_tools
+        from centro_harness.integrations.common import unwrap_cause
+    except ImportError:
+        sys.exit("Falta BeeAI: pip install -e '.[beeai]'")
+    thread = "bee-1"
+    agent = ReActAgent(
+        llm=HarnessBeeChatModel(llm),
+        tools=gated_tools(gate, thread_id=thread),
+        memory=UnconstrainedMemory(),
+    )
+
+    async def go():
+        return await agent.run(args.task)
+
+    try:
+        result = asyncio.run(go())
+    except Exception as exc:  # BeeAI envuelve los errores del modelo
+        original = unwrap_cause(exc, BudgetExceeded, LLMError)
+        if original is not None:
+            raise original from exc
+        raise
+    print(f"\nRespuesta del agente de BeeAI: {result.last_message.text}")
+    pending = gate.pending(thread)
+    if pending:
+        ok = decide(args, pending)
+        gate.resume(
+            thread_id=thread, request_id=pending["request_id"], approved=ok, reviewer=REVISORA
+        )
+        print(
+            "(El agente ya había terminado: la acción se resolvió después, "
+            "sin que el modelo la vea.)"
+        )
+    return True
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("--framework", choices=["harness", "crewai"], default="harness")
+    p.add_argument("--framework", choices=["harness", "crewai", "beeai"], default="harness")
     p.add_argument("--llm", choices=["compat", "transformers"], default="compat")
     p.add_argument("--base-url", help="servidor OpenAI-compatible (o HARNESS_BASE_URL)")
     p.add_argument("--model", help="id del modelo (o HARNESS_MODEL)")
@@ -199,7 +241,7 @@ def main(argv: list[str] | None = None) -> int:
         llm.generate = _generate_raw
     print(f"Tarea: {args.task}\nFramework: {args.framework}\n")
     try:
-        ok = {"harness": run_harness, "crewai": run_crewai}[args.framework](
+        ok = {"harness": run_harness, "crewai": run_crewai, "beeai": run_beeai}[args.framework](
             args, llm, gate, enviados
         )
     except BudgetExceeded as exc:

@@ -4,12 +4,18 @@
 Cualquier agente de BeeAI que las use obtiene la política del harness: riesgo bajo se ejecuta y
 se audita; riesgo alto queda PENDIENTE hasta que una persona llame a `gate.resume(...)`.
 
+`HarnessBeeChatModel(llm)` es un `ChatModel` de BeeAI que delega en un LLM del harness: con un
+`TracedLLM`, el presupuesto (llamadas/tokens/segundos) y las trazas alcanzan también al agente.
+Se usa con `ReActAgent` (formato de texto: `Function Name:` / `Function Input:`), sin llamadas
+nativas a herramientas.
+
 Límite: el esquema de entrada es genérico (`arguments: dict`), porque `ToolSpec` no declara los
 argumentos de cada herramienta. Un modelo débil puede confundirse con eso.
 """
 
 from __future__ import annotations
 
+from collections.abc import AsyncGenerator
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -18,6 +24,8 @@ from centro_harness.hitl import HITLGate
 from centro_harness.integrations.common import describe_outcome
 
 try:
+    from beeai_framework.backend import AssistantMessage, ChatModel, ChatModelOutput
+    from beeai_framework.backend.types import ChatModelInput
     from beeai_framework.context import RunContext
     from beeai_framework.emitter import Emitter
     from beeai_framework.tools import StringToolOutput, Tool, ToolRunOptions
@@ -57,3 +65,51 @@ class GatedBeeTool(Tool[GateInput, ToolRunOptions, StringToolOutput]):
 
 def gated_tools(gate: HITLGate, *, thread_id: str) -> list[GatedBeeTool]:
     return [GatedBeeTool(gate, spec.name, thread_id) for spec in gate.registry.specs()]
+
+
+def _flatten(messages: list[Any]) -> str:
+    parts = []
+    for msg in messages:
+        role = getattr(msg, "role", "?")
+        text = msg.text if hasattr(msg, "text") else str(msg)
+        parts.append(f"[{role}]\n{text}")
+    return "\n\n".join(parts)
+
+
+def _cut_at_stop(text: str, stops: list[str] | None) -> str:
+    """Corta en la primera secuencia de parada: si el modelo sigue, inventa el resultado de la
+    herramienta y la herramienta nunca se llama (visto con CrewAI y modelos reales)."""
+    cuts = [text.find(stop) for stop in (stops or []) if stop and text.find(stop) != -1]
+    return text[: min(cuts)].rstrip() if cuts else text
+
+
+class HarnessBeeChatModel(ChatModel):
+    """Adaptador: BeeAI llama al modelo, el harness responde con su LLM (con presupuesto)."""
+
+    tool_choice_support = {"none", "auto"}  # type: ignore[assignment]
+
+    def __init__(self, llm: Any, model: str = "harness") -> None:
+        super().__init__(model_supports_tool_calling=False)
+        self._harness_llm = llm
+        self._model = model
+
+    @property
+    def model_id(self) -> str:
+        return self._model
+
+    @property
+    def provider_id(self) -> Any:
+        return "harness"
+
+    def _answer(self, input: ChatModelInput) -> ChatModelOutput:
+        stops = list(input.stop_sequences or []) + ["\nFunction Output:"]
+        text = self._harness_llm.generate(_flatten(input.messages), label="beeai")
+        return ChatModelOutput(output=[AssistantMessage(_cut_at_stop(text, stops))])
+
+    async def _create(self, input: ChatModelInput, run: RunContext) -> ChatModelOutput:
+        return self._answer(input)
+
+    async def _create_stream(
+        self, input: ChatModelInput, run: RunContext
+    ) -> AsyncGenerator[ChatModelOutput]:
+        yield self._answer(input)

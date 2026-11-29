@@ -22,3 +22,17 @@ def describe_outcome(outcome: GateOutcome, registry: ToolRegistry) -> str:
         names = ", ".join(spec.name for spec in registry.specs())
         return f"BLOQUEADO: la herramienta no existe. Disponibles: {names}"
     return f"BLOQUEADO ({rec.decision}): la acción no se ejecutó"
+
+
+def unwrap_cause(exc: BaseException, *types: type[BaseException]) -> BaseException | None:
+    """Busca en la cadena de causas un error de los tipos dados (BeeAI envuelve los errores del
+    modelo en `ChatModelError`: así el presupuesto agotado o la falla de infraestructura del
+    harness siguen distinguiéndose de un error del modelo)."""
+    seen: set[int] = set()
+    cur: BaseException | None = exc
+    while cur is not None and id(cur) not in seen:
+        if isinstance(cur, types):
+            return cur
+        seen.add(id(cur))
+        cur = cur.__cause__ or cur.__context__
+    return None

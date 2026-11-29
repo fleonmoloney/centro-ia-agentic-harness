@@ -4,13 +4,28 @@ Formato: una sección por versión, de la más nueva a la más vieja. Antes de l
 cambiar entre versiones menores; lo que sí se anota siempre es cuándo cambia el **protocolo de
 medición**, porque los números de un protocolo no se comparan con los de otro (ver la tabla al final).
 
+## 0.9.0 (28/11/2026)
+
+- **BeeAI: agente completo.** `HarnessBeeChatModel(llm)` es un `ChatModel` de BeeAI que delega en un
+  LLM del harness (con `TracedLLM`, el presupuesto y las trazas alcanzan al agente). Se usa con
+  `ReActAgent`; las herramientas siguen pasando por la puerta HITL.
+- `examples/real_model_demo.py --framework beeai`. Con un error del modelo, BeeAI lo envuelve en
+  `ChatModelError`: `unwrap_cause` (en `integrations/common.py`) recupera el presupuesto agotado o la
+  falla de infraestructura, para que no se confundan con un error del modelo.
+- Tests: riesgo bajo ejecuta y audita, riesgo alto queda pendiente, el presupuesto corta al agente,
+  el ejemplo con aprobación, y el corte en `Function Output:` (defensa extra: el parser de BeeAI ya
+  corta ahí, así que ese test de integración no detecta su ausencia).
+- **Sin verificar con modelo real todavía.**
+
 ## 0.8.4 (28/11/2026)
 
 - **CrewAI: el adaptador corta la salida del modelo en `Observation:`.** Causa probable de las 4
   corridas con modelo real (super x3, ultra x1) que respondían "Notificación enviada" sin llamar a
   la herramienta: el modelo escribía la acción, inventaba la observación y cerraba con
   `Final Answer` en una sola llamada, y CrewAI tomaba esa respuesta. Reproducido con un guion que
-  hace lo mismo; el test falla sin el corte. Falta confirmarlo con el modelo real.
+  hace lo mismo; el test falla sin el corte. **Confirmado con el modelo real** (super): la salida cruda
+  mostraba la observación inventada; con 0.8.4 la herramienta pasa por la puerta, queda pendiente y con
+  `--approve yes` se envía el aviso (auditoría `approved`).
 
 ## 0.8.3 (28/11/2026)
 

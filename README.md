@@ -84,6 +84,7 @@ export HARNESS_API_KEY=...        # no hace falta en Ollama / servidor local
 python examples/real_model_demo.py --base-url https://openrouter.ai/api/v1 \
     --model <id>:free --max-tokens 4096 --timeout 600
 python examples/real_model_demo.py --framework crewai --base-url ... --model ...
+python examples/real_model_demo.py --framework beeai --base-url ... --model ...
 ```
 
 Sin servidor, `python -m centro_harness.mockmodel --port 8000` y `--base-url http://localhost:8000/v1
@@ -92,10 +93,17 @@ usá `--approve yes|no` o `%run examples/real_model_demo.py ...`.
 
 | Camino | Qué lo prueba hoy | Qué NO está probado |
 |---|---|---|
-| `harness` (lazo de agente) | tests contra el servidor simulado | ningún modelo real |
-| `--framework crewai` | test con guion; el `Budget` del harness corta al equipo | ningún modelo real; CrewAI usa ReAct en texto y con modelos débiles el formato falla |
-| `examples/ag2_real_model.py` | corrido de punta a punta contra el servidor simulado, en un entorno aparte | que un modelo real llame herramientas; el `Budget` del harness no lo alcanza |
-| BeeAI | solo a nivel de herramienta | un agente de BeeAI completo: no hay script |
+| `harness` (lazo de agente) | tests contra el servidor simulado; **modelo real** (nemotron-3.5-super, NVIDIA Build): con `--approve yes` el aviso se envía y la auditoría dice `approved`; con `--approve no` no se envía nada, el modelo insiste y queda `stuck` | otros modelos |
+| `--framework crewai` | test con guion; el `Budget` del harness corta al equipo; **modelo real** (super, v0.8.4): la herramienta pasa por la puerta, queda pendiente, y con `--approve yes` se envía el aviso (auditoría `approved`) | ultra con 0.8.4; con modelos débiles el formato ReAct en texto puede fallar |
+| `examples/ag2_real_model.py` | servidor simulado y **modelo real** (super, entorno aparte): `--approve yes` envía el aviso, `--approve no` no envía nada (auditoría `rejected`) | que el `Budget` del harness alcance a AG2 |
+| `--framework beeai` | `ReActAgent` de BeeAI con `HarnessBeeChatModel`; tests con guion (riesgo bajo ejecuta, riesgo alto queda pendiente, el `Budget` del harness corta al agente) | modelo real: todavía no corrido |
+
+**Hallazgo con CrewAI y modelo real.** Hasta la 0.8.3, 4 de 4 corridas (super x3, ultra x1) respondían
+"Notificación enviada" sin llamar a la herramienta (`Avisos []`, auditoría vacía). La salida cruda
+mostró la causa: el modelo escribía la acción, inventaba la `Observation:` y cerraba con `Final Answer`
+en una sola llamada, y el adaptador no cortaba ahí. Desde la 0.8.4 `HarnessCrewLLM` corta en
+`Observation:`. Nada se ejecutó sin aprobación en ningún caso; el problema era una respuesta falsa.
+`real_model_demo.py` avisa si ninguna herramienta pasó por la puerta, y `--show-raw` muestra la salida cruda.
 
 **AG2 con modelo real necesita su propio entorno** (`pip install -e ".[ag2-real]"`): `ag2[openai]` trae
 `openai` 3.x, que choca con `instructor` y `litellm`, de los que depende CrewAI (`pip check` falla en
