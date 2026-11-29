@@ -127,8 +127,10 @@ con AG2. Hallazgo de dependencias: AG2 1.x solo habla con un servidor OpenAI-com
 `ag2[openai]`, que exige `openai` 3.x (importa `openai.types.responses.ServiceTier`), mientras
 `instructor` y `litellm`, de CrewAI, exigen `openai` < 3. Con `openai` 2.x AG2 no importa y con 3.x
 `pip check` falla para CrewAI. Decisión: extra `[ag2-real]` y entorno separado; `[frameworks]` queda
-sin él y el job de CI no lo instala. No probado: ningún modelo real con ninguno de los tres
-caminos (solo el servidor simulado y modelos de guion); BeeAI tiene agente completo con guion desde la 0.9.0 (sin modelo real todavía).
+sin él y el job de CI no lo instala. Verificado con modelo real (nemotron-3.5-super, una tarea de una sola acción, `--approve yes` y
+`no`) en harness propio, AG2, CrewAI y BeeAI. Cada framework pidió reparaciones del adaptador al
+formato de texto del modelo (ver CHANGELOG 0.8.4, 0.9.1 y 0.9.2). No probado: conversación entre
+varios agentes ni otros modelos.
 
 ## ADR-013: Protocolo de medición v2 (v0.5)
 **Contexto:** la primera medición real (protocolo v1) mostró tres cosas: un modelo chico devolvía el
